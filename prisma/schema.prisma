@@ -1,0 +1,97 @@
+// To migrate to Supabase later: change provider to "postgresql" and point
+// DATABASE_URL at your Supabase connection string. The models below are
+// portable; SQLite is only used for local development.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Home {
+  id                 String          @id @default(cuid())
+  ownerFirstName     String
+  initials           String
+  selfSufficiencyPct Float           @default(0)
+  homeUsageKw        Float           @default(0)
+  solarKw            Float           @default(0)
+  batteryPct         Float           @default(0)
+  createdAt          DateTime        @default(now())
+
+  cars     Car[]
+  tariffs  Tariff[]
+  readings EnergyReading[]
+}
+
+model Car {
+  id        String   @id @default(cuid())
+  homeId    String
+  make      String
+  model     String
+  status    String   @default("idle") // idle | charging | scheduled | complete
+  batteryPct Float   @default(0)
+  createdAt DateTime @default(now())
+
+  home     Home            @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  sessions ChargeSession[]
+  schedules ChargeSchedule[]
+
+  @@index([homeId])
+}
+
+model ChargeSession {
+  id              String   @id @default(cuid())
+  carId           String
+  date            DateTime
+  startTime       String // "04:18pm"
+  endTime         String // "08:48pm"
+  durationMinutes Int
+  amountKwh       Float
+  costGbp         Float
+
+  car Car @relation(fields: [carId], references: [id], onDelete: Cascade)
+
+  @@index([carId])
+}
+
+model ChargeSchedule {
+  id        String  @id @default(cuid())
+  carId     String
+  startTime String // "04:00"
+  endTime   String // "05:30"
+  enabled   Boolean @default(true)
+
+  car Car @relation(fields: [carId], references: [id], onDelete: Cascade)
+
+  @@index([carId])
+}
+
+model Tariff {
+  id            String  @id @default(cuid())
+  homeId        String
+  name          String
+  unitRate      Float // £/kWh
+  standingCharge Float // £/day
+  offPeakRate   Float // £/kWh
+  offPeakWindow String // "00:30 - 05:30"
+  isCurrent     Boolean @default(true)
+
+  home Home @relation(fields: [homeId], references: [id], onDelete: Cascade)
+
+  @@index([homeId])
+}
+
+model EnergyReading {
+  id          String   @id @default(cuid())
+  homeId      String
+  ts          DateTime
+  kWh         Float
+  type        String // home_usage | ev_charging | solar
+  granularity String // halfhour | day | month
+
+  home Home @relation(fields: [homeId], references: [id], onDelete: Cascade)
+
+  @@index([homeId, granularity])
+}
